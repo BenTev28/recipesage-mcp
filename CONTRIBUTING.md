@@ -1,0 +1,36 @@
+# Contributing to recipesage-mcp
+
+Thanks for helping! This project is small and maintained in spare time, so please open an issue to discuss bigger changes before you start.
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything structural. Recorded decisions are in [docs/decisions/](docs/decisions/).
+
+## Branches and pull requests
+
+- `main` is always releasable. Every change goes through a pull request, with no direct pushes, and CI (lint, type check, tests, secret scan) must pass before it merges.
+- Fork the repo if you aren't a collaborator. Name branches `fix/…`, `feat/…` or `docs/…`.
+- Keep pull requests focused, and fill in the checklist in the PR template.
+- Pull requests are squash-merged. Write the PR title as the commit message you'd want in history.
+
+## Development setup
+
+You need Docker. The test script runs everything in a container with Python 3.13 and uv:
+
+```bash
+./scripts_test.sh                         # ruff, format check, mypy and the full test suite
+./scripts_test.sh tests/test_api.py -k login   # a subset of tests
+```
+
+If you have uv installed locally, `uv sync` and `uv run pytest` work too.
+
+To try the server, copy `.env.example` to `.env`, point it at a RecipeSage instance and account **you own and are happy to test against**, and run `uv run recipesage-mcp` (or add it to your MCP client). Don't commit `.env`, hostnames, account details or recipe content. The automated tests never contact a real instance.
+
+## Rules for changes
+
+- Use only RecipeSage's public API (`<api>/openapi.json` is authoritative).
+- Writes must preserve everything they don't change. Recipe updates go through the merge helper.
+- Never log or return passwords, tokens, OAuth codes or credential-bearing URLs. Add a test when you touch anything that handles them.
+- Every new setting goes in `.env.example` and `docs/configuration.md`.
+
+## Labels
+
+Label pull requests so the release notes sort themselves: `bug`, `enhancement`, `documentation` or `breaking change`. `skip-changelog` leaves a PR out of the notes.

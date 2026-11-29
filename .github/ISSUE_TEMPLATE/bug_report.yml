@@ -1,0 +1,35 @@
+name: Bug report
+description: Something doesn't work as documented.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Never paste passwords, session tokens, OAuth codes, your `.env` file or URLs that contain credentials.**
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: recipesage-mcp version, transport (stdio/http), MCP client (e.g. claude.ai, Claude Code), RecipeSage version
+      placeholder: "recipesage-mcp 0.1.0, stdio, Claude Code 2.x, RecipeSage selfhost v4.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. …
+        2. …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant server log lines (stderr). Logs are redacted, but please check before pasting.
+      render: text

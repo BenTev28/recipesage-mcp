@@ -1,0 +1,31 @@
+# recipesage-mcp: working rules
+
+An unofficial MCP server for [RecipeSage](https://github.com/julianpoy/RecipeSage). Read `docs/ARCHITECTURE.md` and `docs/decisions/` before changing anything structural.
+
+## Standing requirements
+
+1. **Use only RecipeSage's public HTTP API** (`<base>/api`, OpenAPI at `<base>/api/openapi.json`). Never touch its database.
+2. **Data integrity:** a write changes only what the user asked to change and preserves everything else. `updateRecipe` replaces the whole recipe, so every recipe update goes through the tested merge helper (see ARCHITECTURE "RecipeSage API notes"). No bulk-destructive tools.
+3. **Security:** never log, return or echo passwords, session tokens, OAuth codes or credential-bearing URLs. Logs at INFO and above must carry no secrets, and upstream error text is redacted. Never ask a user to paste secrets into chat.
+4. **Generic by default:** no personal hostnames, emails, account names, recipe or list names in code, defaults, tests, docs or examples. Use `example.com`-style placeholders. All endpoints and account details come from the environment (`.env`, git-ignored). Every setting is in `.env.example` and `docs/configuration.md`.
+5. **Not affiliated with RecipeSage.** Don't use its logo or branding. The name may only be used to say what this connects to.
+6. **Tests never touch a real RecipeSage instance or real user data.** Unit tests mock HTTP with `respx`. Integration tests use a disposable stack.
+
+## Workflow
+
+- Every change reaches `main` through a pull request with CI passing. Work on a branch (`feat/…`, `fix/…`, `docs/…`), commit as you go and open a PR. Don't merge with `--admin` unless the user says so for that PR.
+- Record design decisions in `docs/decisions/NNNN-title.md`.
+- Contributor-facing rules are in `CONTRIBUTING.md`; keep them consistent with this file.
+- The GitHub account name is going to change: don't hard-code it anywhere new. Derive it with `gh api user -q .login`.
+- Git identity is already configured globally; don't set a repo-local one.
+
+## Commands
+
+- `./scripts_test.sh [pytest args]`: ruff, ruff format check, mypy (strict) and pytest in a uv container. The host needs only Docker.
+- After changing dependencies in `pyproject.toml`, refresh the lock file: `docker run --rm -v "$PWD:/src" -w /src ghcr.io/astral-sh/uv:python3.13-bookworm-slim uv lock`.
+
+## SDK notes (mcp 2.x)
+
+- `FastMCP` is now `mcp.server.mcpserver.MCPServer`. `ToolError` (from `mcp.server.mcpserver.exceptions`) is the deliberate, model-visible failure.
+- `mcp_types` models use snake_case fields (`read_only_hint`, `is_error`, `structured_content`).
+- Tool signatures are evaluated at runtime, so their annotations must be importable names (not `TYPE_CHECKING`-only ones). Tools take `ctx: Context[Any, Any]` and get state through `tools._common.app(ctx)`.
