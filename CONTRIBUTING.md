@@ -6,7 +6,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) before changing anything struc
 
 ## Branches and pull requests
 
-- `main` is always releasable. Every change goes through a pull request, with no direct pushes, and CI (lint, type check, tests, secret scan) must pass before it merges.
+- `main` is always releasable and is protected: every change goes through a pull request, with no direct pushes. CI (lint, type check, tests, secret scan) must pass, and a code owner must approve, before a change merges.
 - Fork the repo if you aren't a collaborator. Name branches `fix/…`, `feat/…` or `docs/…`.
 - Keep pull requests focused, and fill in the checklist in the PR template.
 - Pull requests are squash-merged. Write the PR title as the commit message you'd want in history.
