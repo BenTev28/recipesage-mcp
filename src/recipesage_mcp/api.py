@@ -37,6 +37,10 @@ class RecipeSageUnavailable(RecipeSageError):
     """RecipeSage could not be reached or timed out."""
 
 
+class RecipeSageNotFound(RecipeSageError):
+    """The requested item doesn't exist or isn't visible to this user."""
+
+
 class TokenProvider(Protocol):
     """Supplies the RecipeSage session token for the current user."""
 
@@ -133,6 +137,8 @@ class RecipeSageClient:
             return RecipeSageUnavailable(
                 f"RecipeSage had an internal error (HTTP {response.status_code}).", response.status_code
             )
+        if response.status_code == 404:
+            return RecipeSageNotFound(detail or "Not found.", 404)
         suffix = f": {detail}" if detail else ""
         return RecipeSageError(
             f"RecipeSage rejected the request (HTTP {response.status_code}){suffix}", response.status_code
@@ -198,4 +204,66 @@ class RecipeSageClient:
         data = await self._send("POST", "recipes/searchRecipes", json=body)
         if not isinstance(data, dict) or not isinstance(data.get("recipes"), list):
             raise RecipeSageError("RecipeSage returned an unexpected search response.")
+        return data
+
+    async def search_recipes_by_ingredients(
+        self, ingredients: list[str], *, include_all_friends: bool | None = None
+    ) -> list[dict[str, Any]]:
+        """Recipes containing any of the ingredients. Returns `[{recipe, matchedTerms}]`, best matches first."""
+        body: dict[str, Any] = {"ingredients": ingredients}
+        if include_all_friends is not None:
+            body["includeAllFriends"] = include_all_friends
+        data = await self._send("POST", "recipes/searchRecipesByIngredients", json=body)
+        if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+            raise RecipeSageError("RecipeSage returned an unexpected ingredient search response.")
+        results: list[dict[str, Any]] = data["results"]
+        return results
+
+    async def get_recipe(self, recipe_id: str) -> dict[str, Any]:
+        return await self._get_object("recipes/getRecipe", id=recipe_id)
+
+    # labels
+
+    async def get_labels(self) -> list[dict[str, Any]]:
+        return await self._get_list("labels/getLabels")
+
+    # shopping lists
+
+    async def get_shopping_lists(self) -> list[dict[str, Any]]:
+        return await self._get_list("shoppingLists/getShoppingLists")
+
+    async def get_shopping_list(self, shopping_list_id: str) -> dict[str, Any]:
+        return await self._get_object("shoppingLists/getShoppingList", id=shopping_list_id)
+
+    async def get_shopping_list_items(self, shopping_list_id: str) -> list[dict[str, Any]]:
+        return await self._get_list("shoppingLists/getShoppingListItems", shoppingListId=shopping_list_id)
+
+    # meal plans
+
+    async def get_meal_plans(self) -> list[dict[str, Any]]:
+        return await self._get_list("mealPlans/getMealPlans")
+
+    async def get_meal_plan(self, meal_plan_id: str) -> dict[str, Any]:
+        return await self._get_object("mealPlans/getMealPlan", id=meal_plan_id)
+
+    async def get_meal_plan_items_by_date_range(
+        self, meal_plan_id: str, start_date: str, end_date: str
+    ) -> list[dict[str, Any]]:
+        """Items scheduled between two `YYYY-MM-DD` dates, inclusive."""
+        return await self._get_list(
+            "mealPlans/getMealPlanItemsByDateRange", mealPlanId=meal_plan_id, startDate=start_date, endDate=end_date
+        )
+
+    # helpers
+
+    async def _get_object(self, path: str, **params: str) -> dict[str, Any]:
+        data = await self._send("GET", path, params=params)
+        if not isinstance(data, dict):
+            raise RecipeSageError(f"RecipeSage returned an unexpected response for {path}.")
+        return data
+
+    async def _get_list(self, path: str, **params: str) -> list[dict[str, Any]]:
+        data = await self._send("GET", path, params=params or None)
+        if not isinstance(data, list):
+            raise RecipeSageError(f"RecipeSage returned an unexpected response for {path}.")
         return data

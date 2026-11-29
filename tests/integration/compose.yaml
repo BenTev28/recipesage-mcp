@@ -1,0 +1,90 @@
+# Disposable RecipeSage stack for integration tests. Never point the tests at a real instance.
+# Derived from julianpoy/RecipeSage-selfhost docker-compose.yml (config 2026-10-29, RecipeSage 4.1.0), trimmed:
+# no fixed container names, no restart policies, no persistent volumes, no calls to RecipeSage cloud services.
+#   ./scripts_integration.sh
+
+x-common-env: &common-env
+  API_PUBLIC_BASE_URL: http://localhost:${RS_IT_PORT:-7299}/api
+  GRIP_KEY: recipesage_it
+  POSTGRES_DB: recipesage_it
+  POSTGRES_USER: recipesage_it
+  POSTGRES_PASSWORD: recipesage_it
+  DATABASE_URL: postgresql://recipesage_it:recipesage_it@postgres:5432/recipesage_it
+  # Unreachable on purpose: tests must not call RecipeSage's cloud categorizer.
+  GROCERY_CATEGORIZER_URL: http://127.0.0.1:9/
+  # The API refuses to start without these; with no key, no AI calls are made.
+  AI_PROVIDER: "openrouter"
+  AI_API_KEY: ""
+  AI_API_BASE_URL: ""
+  AI_MODEL_WEBPAGE: google/gemini-2.5-flash-lite
+  AI_MODEL_TEXT: google/gemini-2.5-flash-lite
+  AI_MODEL_OCR: google/gemini-2.5-flash
+  AI_MODEL_DOCUMENT: google/gemini-2.5-flash
+  AI_MODEL_MODERATION: google/gemini-2.5-flash
+  AI_MODEL_VISION: anthropic/claude-sonnet-4.6
+  AI_MODEL_NUTRITION: google/gemini-2.5-flash-lite
+  AI_MODEL_ASSISTANT: anthropic/claude-sonnet-4.6
+  AI_MODEL_ASSISTANT_LOW: google/gemini-2.5-flash
+  SCRAPFLY_API_KEY: ""
+
+services:
+  proxy:
+    image: julianpoy/recipesage-selfhost-proxy:2026-08-16
+    ports:
+      - "127.0.0.1:${RS_IT_PORT:-7299}:80"
+    depends_on: [static, api, pushpin]
+  static:
+    image: julianpoy/recipesage-selfhost:static-v4.1.0
+  api:
+    image: julianpoy/recipesage-selfhost:api-v4.1.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pushpin:
+        condition: service_started
+      valkey:
+        condition: service_started
+    command: ./scripts/selfhost-startup.sh
+    environment:
+      <<: *common-env
+      ENVIRONMENT: selfhost
+      NODE_ENV: selfhost
+      NODE_OPTIONS: "--max-old-space-size=400"
+      FILESYSTEM_STORAGE_PATH: /rs-media
+      STORAGE_TYPE: filesystem
+      VERBOSE: "false"
+      VERSION: selfhost
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_SSL: "false"
+      POSTGRES_LOGGING: "false"
+      DATABASE_SSL: "false"
+      GRIP_URL: http://pushpin:5561/
+      JOB_QUEUE_REDIS_HOST: valkey
+      STRIPE_SK: ""
+      GCM_KEYPAIR: ""
+      SENTRY_DSN: ""
+      STRIPE_WEBHOOK_SECRET: ""
+  pushpin:
+    image: julianpoy/pushpin:2023-09-17
+    entrypoint: /bin/sh -c
+    command:
+      [
+        'sed -i "s/sig_key=changeme/sig_key=$$GRIP_KEY/" /etc/pushpin/pushpin.conf && echo "* $${TARGET},over_http" > /etc/pushpin/routes && pushpin --merge-output',
+      ]
+    environment:
+      <<: *common-env
+      TARGET: api:3000
+  postgres:
+    image: postgres:16
+    environment:
+      <<: *common-env
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-d", "recipesage_it", "-U", "recipesage_it"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  valkey:
+    image: valkey/valkey:8

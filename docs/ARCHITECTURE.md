@@ -18,7 +18,7 @@ MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, B
 | `redact.py` | Secret registry and pattern-based redaction, applied as a filter on every log handler. |
 | `server.py` | Builds the `MCPServer`; a lifespan creates the client and exposes `AppContext` to tools. |
 | `models.py` | Pydantic output models. Tools return structured content, and the SDK also sends it as JSON text. |
-| `tools/` | One module per area; `register_tools()` registers only the groups the feature flags allow. |
+| `tools/` | One module per area (`recipes`, `labels`, `shopping`, `meal_plans`, `users`); `register_tools()` registers only the groups the feature flags allow. |
 
 ## Conventions
 
@@ -27,6 +27,13 @@ MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, B
 - **Paging:** `searchRecipes` returns every match. Tools page the results themselves (`limit` up to 50, `offset`, `next_offset`) so a response never carries hundreds of recipes.
 - **Links:** results include a web link built from `RECIPESAGE_WEB_URL` and `RECIPESAGE_RECIPE_URL_TEMPLATE`.
 - **Annotations:** read tools carry `readOnlyHint`. Delete tools will carry `destructiveHint` and need a `confirm` argument.
+- **Ids** are validated as UUIDs in the tool schema, so a malformed id never reaches RecipeSage.
+- **Visibility is RecipeSage's.** The server adds no access of its own. Note that RecipeSage lets anyone who has a recipe's id open it (that's how recipe links work), so `get_recipe` returns any recipe by id. Search only returns the user's own recipes plus, with `include_friends`, recipes friends share with them.
+
+## Tests
+
+- `tests/` (unit): RecipeSage is mocked with `respx`, and tools are called through the SDK's in-process MCP client.
+- `tests/integration/` runs the real server against a disposable RecipeSage stack (`tests/integration/compose.yaml`, derived from the official self-host compose file) with freshly registered accounts. `./scripts_integration.sh` runs it locally and CI runs it on every PR. It never contacts a real instance.
 
 ## RecipeSage API notes
 
@@ -38,8 +45,8 @@ MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, B
 
 ## Roadmap
 
-1. **Scaffold** (this release): repo, CI, config, stdio server with `whoami` and `search_recipes`, unit tests.
-2. **Read tools** (`get_recipe`, labels, shopping lists, meal plans, ingredient search) and integration tests against a disposable RecipeSage stack in CI.
+1. ✅ **Scaffold:** repo, CI, config, stdio server with `whoami` and `search_recipes`, unit tests.
+2. ✅ **Read tools** (`get_recipe`, labels, shopping lists, meal plans, ingredient search) and integration tests against a disposable RecipeSage stack in CI.
 3. **HTTP transport + OAuth** (login page, encrypted token store, connector-compatible metadata).
 4. **Write tools** with the update-merge helper and feature flags.
 5. **Packaging:** Dockerfile, compose example, GHCR release, deployment guide.

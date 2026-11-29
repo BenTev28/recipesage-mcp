@@ -15,7 +15,9 @@ from .tools import register_tools
 
 INSTRUCTIONS = """\
 Access to the signed-in user's RecipeSage recipe collection (an unofficial connector).
-Use search_recipes to find recipes; results are paged, so follow next_offset only when the user needs more.
+Find recipes with search_recipes (text) or find_recipes_by_ingredients, then get_recipe for the full recipe.
+Results are paged; follow next_offset only when the user needs more.
+Shopping lists and meal plans: list_* tools return ids for get_shopping_list and get_meal_plan_items.
 Each recipe includes a web link when the server has one configured; offer it when the user wants to open a recipe.
 """
 

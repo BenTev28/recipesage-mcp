@@ -4,7 +4,21 @@ An **unofficial** [Model Context Protocol](https://modelcontextprotocol.io) serv
 
 > Not affiliated with or endorsed by RecipeSage. "RecipeSage" is used only to say what this connects to.
 
-**Status:** early development (milestone 1 of the [roadmap](docs/ARCHITECTURE.md#roadmap)). Today it runs as a single-user **stdio** server with two read-only tools, `whoami` and `search_recipes`. The multi-user HTTP mode, where each person signs in with their own RecipeSage account through OAuth, is next.
+**Status:** early development (see the [roadmap](docs/ARCHITECTURE.md#roadmap)). Today it runs as a single-user **stdio** server with read-only tools. The multi-user HTTP mode, where each person signs in with their own RecipeSage account through OAuth, is next.
+
+## Tools
+
+| Tool | What it does |
+|---|---|
+| `search_recipes` | Full-text search, with label filters and optionally friends' shared recipes |
+| `find_recipes_by_ingredients` | "What can I make with…": recipes using any of the given ingredients |
+| `get_recipe` | One recipe in full: ingredients, instructions, notes, nutrition, linked recipes |
+| `list_labels` | Your labels and how many recipes have each |
+| `list_shopping_lists`, `get_shopping_list` | Your shopping lists and their items |
+| `list_meal_plans`, `get_meal_plan_items` | Your meal plans and what's planned between two dates |
+| `whoami` | Which account the server is signed in as |
+
+All of these only read. Results include links to open recipes in RecipeSage when `RECIPESAGE_WEB_URL` is set.
 
 ## Quick start (stdio, single user)
 

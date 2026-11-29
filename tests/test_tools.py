@@ -29,7 +29,17 @@ def server(settings):
 async def test_lists_tools_with_read_only_hints(server) -> None:
     async with Client(server) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-    assert set(tools) == {"whoami", "search_recipes"}
+    assert set(tools) == {
+        "whoami",
+        "search_recipes",
+        "find_recipes_by_ingredients",
+        "get_recipe",
+        "list_labels",
+        "list_shopping_lists",
+        "get_shopping_list",
+        "list_meal_plans",
+        "get_meal_plan_items",
+    }
     for tool in tools.values():
         assert tool.annotations is not None
         assert tool.annotations.read_only_hint is True

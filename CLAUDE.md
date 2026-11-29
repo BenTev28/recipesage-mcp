@@ -22,6 +22,8 @@ An unofficial MCP server for [RecipeSage](https://github.com/julianpoy/RecipeSag
 ## Commands
 
 - `./scripts_test.sh [pytest args]`: ruff, ruff format check, mypy (strict) and pytest in a uv container. The host needs only Docker.
+- `./scripts_fmt.sh`: ruff --fix and ruff format.
+- `./scripts_integration.sh`: integration tests against a disposable RecipeSage stack (`KEEP_STACK=1` keeps it up). Never point integration tests at a real instance.
 - After changing dependencies in `pyproject.toml`, refresh the lock file: `docker run --rm -v "$PWD:/src" -w /src ghcr.io/astral-sh/uv:python3.13-bookworm-slim uv lock`.
 
 ## SDK notes (mcp 2.x)
@@ -29,3 +31,11 @@ An unofficial MCP server for [RecipeSage](https://github.com/julianpoy/RecipeSag
 - `FastMCP` is now `mcp.server.mcpserver.MCPServer`. `ToolError` (from `mcp.server.mcpserver.exceptions`) is the deliberate, model-visible failure.
 - `mcp_types` models use snake_case fields (`read_only_hint`, `is_error`, `structured_content`).
 - Tool signatures are evaluated at runtime, so their annotations must be importable names (not `TYPE_CHECKING`-only ones). Tools take `ctx: Context[Any, Any]` and get state through `tools._common.app(ctx)`.
+
+## RecipeSage behaviour learned from the integration stack
+
+- Friends' recipes show up in search (`includeAllFriends`) only if the friend shares them through their profile (`users/updateMyProfile` with an `all-recipes` item), not from the friendship alone.
+- `getRecipe` returns any recipe by id, even to non-friends (recipe links are public by design).
+- Error bodies include server stack traces. Only the `message` field is ever surfaced.
+- Shopping list items without a category have `categoryTitle: "::uncategorized"`. Meal plan items need a non-empty title.
+- The self-host API won't start without `AI_PROVIDER` set.
