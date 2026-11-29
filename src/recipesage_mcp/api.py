@@ -1,0 +1,201 @@
+"""Async client for RecipeSage's public REST API (`<api>/compat/v2/<router>/<procedure>`).
+
+Queries are GET with query-string parameters; mutations are POST with a JSON body. The OpenAPI spec at
+`<api>/openapi.json` is authoritative. This module never logs request bodies, tokens or upstream
+error bodies above DEBUG, and every message it raises has been through `redact()`.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+import logging
+from typing import Any, Literal, Protocol
+
+import httpx
+
+from . import __version__
+from .redact import redact, secrets
+
+log = logging.getLogger(__name__)
+
+Folder = Literal["main", "inbox"]
+
+
+class RecipeSageError(Exception):
+    """An upstream call failed. `str()` is safe to show to a user."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(redact(message))
+        self.status = status
+
+
+class RecipeSageAuthError(RecipeSageError):
+    """The session is missing, expired or was rejected (or a login failed)."""
+
+
+class RecipeSageUnavailable(RecipeSageError):
+    """RecipeSage could not be reached or timed out."""
+
+
+class TokenProvider(Protocol):
+    """Supplies the RecipeSage session token for the current user."""
+
+    async def get_token(self) -> str: ...
+
+    async def on_unauthorized(self, rejected_token: str) -> bool:
+        """Called after a 401. Return True if a fresh token is now available and the call should be retried."""
+        ...
+
+
+class RecipeSageClient:
+    def __init__(
+        self,
+        api_base: str,
+        tokens: TokenProvider | None,
+        *,
+        timeout: float = 30.0,
+        transport: httpx.AsyncBaseTransport | None = None,
+    ) -> None:
+        self._tokens = tokens
+        self._http = httpx.AsyncClient(
+            base_url=api_base.rstrip("/") + "/compat/v2/",
+            timeout=timeout,
+            transport=transport,
+            headers={"User-Agent": f"recipesage-mcp/{__version__}", "Accept": "application/json"},
+            follow_redirects=False,
+        )
+
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
+    async def __aenter__(self) -> RecipeSageClient:
+        return self
+
+    async def __aexit__(self, *_: object) -> None:
+        await self.aclose()
+
+    # Transport
+
+    async def _send(
+        self,
+        method: Literal["GET", "POST"],
+        path: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        json: Any = None,
+        auth: bool = True,
+        retry_on_401: bool = True,
+    ) -> Any:
+        headers: dict[str, str] = {}
+        token: str | None = None
+        if auth:
+            if self._tokens is None:
+                raise RecipeSageAuthError("Not signed in to RecipeSage.")
+            token = await self._tokens.get_token()
+            headers["Authorization"] = f"Bearer {token}"
+        try:
+            response = await self._http.request(method, path, params=params, json=json, headers=headers)
+        except httpx.TimeoutException:
+            raise RecipeSageUnavailable("RecipeSage did not respond in time.") from None
+        except httpx.HTTPError as exc:
+            log.debug("RecipeSage request to %s failed: %s", path, redact(repr(exc)))
+            raise RecipeSageUnavailable("Could not reach RecipeSage.") from None
+
+        if response.status_code == 401 and auth:
+            if (
+                retry_on_401
+                and token is not None
+                and self._tokens is not None
+                and await self._tokens.on_unauthorized(token)
+            ):
+                return await self._send(method, path, params=params, json=json, auth=auth, retry_on_401=False)
+            raise RecipeSageAuthError("RecipeSage session is invalid or expired; sign in again.", status=401)
+        if response.status_code >= 400:
+            raise self._error_from(response, path)
+        if not response.content:
+            return None
+        try:
+            return response.json()
+        except ValueError:
+            raise RecipeSageError(f"RecipeSage returned a non-JSON response for {path}.") from None
+
+    @staticmethod
+    def _error_from(response: httpx.Response, path: str) -> RecipeSageError:
+        detail = ""
+        try:
+            body = response.json()
+            if isinstance(body, dict) and isinstance(body.get("message"), str):
+                detail = body["message"][:300]
+        except ValueError:
+            pass
+        log.debug("RecipeSage %s -> HTTP %s", path, response.status_code)
+        if response.status_code >= 500:
+            return RecipeSageUnavailable(
+                f"RecipeSage had an internal error (HTTP {response.status_code}).", response.status_code
+            )
+        suffix = f": {detail}" if detail else ""
+        return RecipeSageError(
+            f"RecipeSage rejected the request (HTTP {response.status_code}){suffix}", response.status_code
+        )
+
+    # users
+
+    async def login(self, email: str, password: str) -> dict[str, Any]:
+        """Exchange email + password for a session. Returns `{token, userId, email}`. Never logs inputs."""
+        secrets.add(password)
+        try:
+            data = await self._send("POST", "users/login", json={"email": email, "password": password}, auth=False)
+        except RecipeSageError as exc:
+            if exc.status in (400, 401, 403, 404):
+                raise RecipeSageAuthError("Invalid email or password.", status=exc.status) from None
+            raise
+        if not isinstance(data, dict) or not isinstance(data.get("token"), str):
+            raise RecipeSageError("RecipeSage login returned an unexpected response.")
+        secrets.add(data["token"])
+        return data
+
+    async def logout(self) -> None:
+        await self._send("POST", "users/logout", json={}, retry_on_401=False)
+
+    async def validate_session(self) -> bool:
+        try:
+            await self._send("GET", "users/validateSession", retry_on_401=False)
+        except RecipeSageAuthError:
+            return False
+        return True
+
+    async def get_me(self) -> dict[str, Any]:
+        data = await self._send("GET", "users/getMe")
+        if not isinstance(data, dict):
+            raise RecipeSageError("RecipeSage returned an unexpected profile response.")
+        return data
+
+    # recipes
+
+    async def search_recipes(
+        self,
+        search_term: str,
+        *,
+        folder: Folder = "main",
+        labels: list[str] | None = None,
+        label_intersection: bool | None = None,
+        include_all_friends: bool | None = None,
+        user_ids: list[str] | None = None,
+        ratings: list[int | None] | None = None,
+    ) -> dict[str, Any]:
+        """Full-text search. Returns `{recipes: [...], totalCount}`. RecipeSage returns every match (no paging)."""
+        body: dict[str, Any] = {"searchTerm": search_term, "folder": folder}
+        if labels:
+            body["labels"] = labels
+        if label_intersection is not None:
+            body["labelIntersection"] = label_intersection
+        if include_all_friends is not None:
+            body["includeAllFriends"] = include_all_friends
+        if user_ids:
+            body["userIds"] = user_ids
+        if ratings:
+            body["ratings"] = ratings
+        data = await self._send("POST", "recipes/searchRecipes", json=body)
+        if not isinstance(data, dict) or not isinstance(data.get("recipes"), list):
+            raise RecipeSageError("RecipeSage returned an unexpected search response.")
+        return data

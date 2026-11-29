@@ -1,0 +1,16 @@
+# Categories for GitHub's auto-generated release notes (by PR label).
+changelog:
+  exclude:
+    labels: [skip-changelog]
+    authors: ["dependabot[bot]"]  # the bot's full login; plain "dependabot" matches nothing
+  categories:
+    - title: ⚠️ Breaking changes
+      labels: [breaking change]
+    - title: ✨ Features
+      labels: [enhancement]
+    - title: 🐛 Fixes
+      labels: [bug]
+    - title: 📚 Documentation
+      labels: [documentation]
+    - title: 🔧 Maintenance
+      labels: ["*"]
