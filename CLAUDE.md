@@ -13,7 +13,7 @@ An unofficial MCP server for [RecipeSage](https://github.com/julianpoy/RecipeSag
 
 ## Workflow
 
-- Every change reaches `main` through a pull request with CI passing. Work on a branch (`feat/…`, `fix/…`, `docs/…`), commit as you go and open a PR. Don't merge with `--admin` unless the user says so for that PR.
+- Every change reaches `main` through a pull request. `main` is protected: the required CI checks (`lint`, `typecheck`, `tests`, `secret-scan`) must pass and a code owner must approve. Work on a branch (`feat/…`, `fix/…`, `docs/…`), commit as you go and open a PR. Don't merge with `--admin` (bypassing review) unless the user says so for that PR.
 - Record design decisions in `docs/decisions/NNNN-title.md`.
 - Contributor-facing rules are in `CONTRIBUTING.md`; keep them consistent with this file.
 - The GitHub account name is going to change: don't hard-code it anywhere new. Derive it with `gh api user -q .login`.
