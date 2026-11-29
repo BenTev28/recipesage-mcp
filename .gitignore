@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+.coverage
+htmlcov/
+# never commit credentials, local config or runtime data
+.env
+.env.*
+!.env.example
+*.secret
+data/
+deploy/
+# maintainer's local handoff notes (host-specific)
+PLAN.md
