@@ -18,7 +18,11 @@ You need Docker. The test script runs everything in a container with Python 3.13
 ```bash
 ./scripts_test.sh                         # ruff, format check, mypy and the full test suite
 ./scripts_test.sh tests/test_api.py -k login   # a subset of tests
+./scripts_fmt.sh                          # auto-fix lint findings and format
+./scripts_integration.sh                  # integration tests against a disposable RecipeSage stack
 ```
+
+The integration script starts RecipeSage in Docker (compose project `recipesage-mcp-it`, port 7299 on localhost), registers throwaway accounts, runs `tests/integration/` and removes the stack. Set `KEEP_STACK=1` to keep it running between runs.
 
 If you have uv installed locally, `uv sync` and `uv run pytest` work too.
 

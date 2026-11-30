@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import recipes, users
+from . import labels, meal_plans, recipes, shopping, users
 
 if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
@@ -20,3 +20,6 @@ if TYPE_CHECKING:
 def register_tools(server: MCPServer[AppContext], settings: Settings) -> None:
     users.register(server, settings)
     recipes.register(server, settings)
+    labels.register(server, settings)
+    shopping.register(server, settings)
+    meal_plans.register(server, settings)
