@@ -1,10 +1,10 @@
 # recipesage-mcp
 
-An **unofficial** [Model Context Protocol](https://modelcontextprotocol.io) server for [RecipeSage](https://github.com/julianpoy/RecipeSage), the self-hostable recipe manager. With it, Claude and other MCP clients can search and read your recipes, and (in later releases) manage labels, shopping lists and meal plans.
+An **unofficial** [Model Context Protocol](https://modelcontextprotocol.io) server for [RecipeSage](https://github.com/julianpoy/RecipeSage), the self-hostable recipe manager. With it, Claude and other MCP clients can search, read and edit your recipes, labels, shopping lists and meal plans.
 
 > Not affiliated with or endorsed by RecipeSage. "RecipeSage" is used only to say what this connects to.
 
-**Status:** early development (see the [roadmap](docs/ARCHITECTURE.md#roadmap)). The tools are read-only for now. It runs in two ways:
+**Status:** early development (see the [roadmap](docs/ARCHITECTURE.md#roadmap)). It runs in two ways:
 
 - **http (multi-user):** a remote server for claude.ai custom connectors, the Claude apps and other MCP clients. Each person signs in with their own RecipeSage account on the server's sign-in page; the server never stores passwords.
 - **stdio (single user):** run locally by Claude Code, Claude Desktop or another MCP client, with your credentials in `.env`.
@@ -21,7 +21,21 @@ An **unofficial** [Model Context Protocol](https://modelcontextprotocol.io) serv
 | `list_meal_plans`, `get_meal_plan_items` | Your meal plans and what's planned between two dates |
 | `whoami` | Which account the server is signed in as |
 
-All of these only read. Results include links to open recipes in RecipeSage when `RECIPESAGE_WEB_URL` is set.
+**Changing data** (on by default; `ENABLE_WRITE_TOOLS=false` turns them off):
+
+| Tool | What it does |
+|---|---|
+| `create_recipe` | A new recipe; only the title is required |
+| `import_recipe_from_url` | Save a recipe from a web page (RecipeSage extracts it) |
+| `update_recipe` | Change some fields of your recipe; everything else stays as it was |
+| `add_labels_to_recipe`, `remove_labels_from_recipe` | Tag or untag your recipe |
+| `add_shopping_list_items`, `add_recipe_to_shopping_list` | Add items, or a recipe's ingredients, to a list |
+| `check_off_shopping_list_items` | Mark items as bought (or un-check them) |
+| `add_meal_plan_items` | Schedule meals |
+
+**Deleting** (off by default; `ENABLE_DELETE_TOOLS=true`, and each call needs `confirm=true`): `delete_recipe`, `remove_shopping_list_items`, `remove_meal_plan_items`.
+
+Only a recipe's owner can change it: friends' shared recipes are read-only. Nothing deletes in bulk. Results include links to open recipes in RecipeSage when `RECIPESAGE_WEB_URL` is set.
 
 ## Quick start (stdio, single user)
 

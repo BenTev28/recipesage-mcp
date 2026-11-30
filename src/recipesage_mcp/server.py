@@ -28,6 +28,25 @@ Shopping lists and meal plans: list_* tools return ids for get_shopping_list and
 Each recipe includes a web link when the server has one configured; offer it when the user wants to open a recipe.
 """
 
+WRITE_INSTRUCTIONS = """\
+Changes are saved to the user's RecipeSage immediately. Make only the changes the user asked for.
+update_recipe changes just the fields you pass; read the recipe first when editing part of a text field.
+Only the owner of a recipe can change it; friends' recipes are read-only.
+"""
+
+DELETE_INSTRUCTIONS = """\
+Deleting is permanent: confirm with the user in the conversation before calling a delete tool with confirm=true.
+"""
+
+
+def instructions(settings: Settings) -> str:
+    text = INSTRUCTIONS
+    if settings.enable_write_tools:
+        text += WRITE_INSTRUCTIONS
+        if settings.enable_delete_tools:
+            text += DELETE_INSTRUCTIONS
+    return text
+
 
 class UserScope(Protocol):
     """What a tool call works with: settings, a client acting as the current user, and that user's id."""
@@ -89,7 +108,7 @@ def build_server(
     server: MCPServer[AppContext] = MCPServer(
         name="recipesage-mcp",
         title="RecipeSage (unofficial)",
-        instructions=INSTRUCTIONS,
+        instructions=instructions(settings),
         version=__version__,
         lifespan=lifespan,
         log_level=settings.log_level,

@@ -26,7 +26,9 @@ def server(settings):
     return build_server(settings, lambda s: RecipeSageClient(s.api_base, StaticTokenProvider("static-token-xyz")))
 
 
-async def test_lists_tools_with_read_only_hints(server) -> None:
+async def test_lists_tools_with_read_only_hints(settings) -> None:
+    read_only = settings.model_copy(update={"enable_write_tools": False})
+    server = build_server(read_only, lambda s: RecipeSageClient(s.api_base, StaticTokenProvider("static-token-xyz")))
     async with Client(server) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
     assert set(tools) == {

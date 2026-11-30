@@ -9,8 +9,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 import os
+import struct
 from typing import Any
 import uuid
+import zlib
 
 import httpx
 import pytest
@@ -49,6 +51,22 @@ class Seeder:
             raise AssertionError(f"seeding {path} failed: HTTP {response.status_code} {message}")
         return response.json()
 
+    def get(self, path: str, token: str, **params: str) -> Any:
+        response = self.http.get(path, params=params, headers={"Authorization": f"Bearer {token}"})
+        response.raise_for_status()
+        return response.json()
+
+    def upload_image(self, token: str) -> str:
+        """Upload a 1x1 PNG the way the web app does (RecipeSage won't fetch images from private addresses)."""
+        base = str(self.http.base_url).removesuffix("compat/v2/")
+        response = self.http.post(
+            f"{base}images/createRecipeImage",
+            files={"file": ("tiny.png", tiny_png(), "image/png")},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        response.raise_for_status()
+        return str(response.json()["id"])
+
     def register(self, name: str) -> Account:
         email = f"{name.lower()}-{uuid.uuid4().hex[:10]}@example.com"
         data = self.call("users/register", body={"name": name, "email": email, "password": PASSWORD})
@@ -73,6 +91,23 @@ class Seeder:
             **extra,
         }
         return str(self.call("recipes/createRecipe", token, body)["id"])
+
+
+def tiny_png() -> bytes:
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    header = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)
+    pixels = zlib.compress(b"\x00\xff\x00\x00")
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", pixels) + chunk(b"IEND", b"")
+
+
+@pytest.fixture(scope="session")
+def seeder() -> Any:
+    assert API_URL is not None
+    seed = Seeder(API_URL)
+    yield seed
+    seed.http.close()
 
 
 @pytest.fixture(scope="session")

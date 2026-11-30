@@ -60,8 +60,8 @@ Removing the connector in the client revokes its tokens, if the client supports 
 
 | Variable | Default | Description |
 |---|---|---|
-| `ENABLE_WRITE_TOOLS` | `true` | Register tools that create or change data (planned for a later release). |
-| `ENABLE_DELETE_TOOLS` | `false` | Register tools that delete data (planned). Each one also requires an explicit `confirm` argument. |
+| `ENABLE_WRITE_TOOLS` | `true` | Register tools that create or change recipes, labels on recipes, shopping list items and meal plan items. |
+| `ENABLE_DELETE_TOOLS` | `false` | Also register tools that delete a recipe, shopping list items or meal plan items. Needs `ENABLE_WRITE_TOOLS` too. Each call requires an explicit `confirm=true`. |
 
 Disabled tools aren't registered at all, so clients don't see them.
 

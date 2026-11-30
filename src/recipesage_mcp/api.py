@@ -236,10 +236,35 @@ class RecipeSageClient:
     async def get_recipe(self, recipe_id: str) -> dict[str, Any]:
         return await self._get_object("recipes/getRecipe", id=recipe_id)
 
+    async def create_recipe(self, body: dict[str, Any]) -> str:
+        """Create a recipe from a complete `createRecipe` body (see `recipe_edit`). Returns the new id."""
+        return await self._mutate_id("recipes/createRecipe", body)
+
+    async def update_recipe(self, body: dict[str, Any]) -> str:
+        """Replace a recipe. `body` must be complete: build it with `recipe_edit.update_body`, never by hand."""
+        return await self._mutate_id("recipes/updateRecipe", body)
+
+    async def delete_recipe(self, recipe_id: str) -> None:
+        await self._send("POST", "recipes/deleteRecipe", json={"id": recipe_id})
+
+    async def clip(self, url: str) -> dict[str, Any]:
+        """Ask RecipeSage to extract a recipe from a web page. RecipeSage fetches the page, not this server."""
+        data = await self._send("POST", self._outside_compat("clip"), json={"url": url})
+        if not isinstance(data, dict):
+            raise RecipeSageError("RecipeSage returned an unexpected response for clip.")
+        return data
+
+    async def create_image_from_url(self, url: str) -> str:
+        """Have RecipeSage download an image for a recipe. Returns the image id."""
+        return await self._mutate_id("images/createRecipeImageFromUrl", {"url": url})
+
     # labels
 
     async def get_labels(self) -> list[dict[str, Any]]:
         return await self._get_list("labels/getLabels")
+
+    async def create_label(self, title: str) -> str:
+        return await self._mutate_id("labels/createLabel", {"title": title, "labelGroupId": None})
 
     # shopping lists
 
@@ -251,6 +276,23 @@ class RecipeSageClient:
 
     async def get_shopping_list_items(self, shopping_list_id: str) -> list[dict[str, Any]]:
         return await self._get_list("shoppingLists/getShoppingListItems", shoppingListId=shopping_list_id)
+
+    async def create_shopping_list_items(self, shopping_list_id: str, items: list[dict[str, Any]]) -> None:
+        """Add items: each `{title, recipeId (or None)[, categoryTitle]}`."""
+        await self._send(
+            "POST", "shoppingLists/createShoppingListItems", json={"shoppingListId": shopping_list_id, "items": items}
+        )
+
+    async def update_shopping_list_items(self, shopping_list_id: str, items: list[dict[str, Any]]) -> None:
+        """Partial item updates: each `{id, ...fields to change}`."""
+        await self._send(
+            "POST", "shoppingLists/updateShoppingListItems", json={"shoppingListId": shopping_list_id, "items": items}
+        )
+
+    async def delete_shopping_list_items(self, shopping_list_id: str, item_ids: list[str]) -> None:
+        await self._send(
+            "POST", "shoppingLists/deleteShoppingListItems", json={"shoppingListId": shopping_list_id, "ids": item_ids}
+        )
 
     # meal plans
 
@@ -268,7 +310,25 @@ class RecipeSageClient:
             "mealPlans/getMealPlanItemsByDateRange", mealPlanId=meal_plan_id, startDate=start_date, endDate=end_date
         )
 
+    async def create_meal_plan_items(self, meal_plan_id: str, items: list[dict[str, Any]]) -> None:
+        """Add items: each `{title, scheduledDate, meal, recipeId (or None)[, notes]}`."""
+        await self._send("POST", "mealPlans/createMealPlanItems", json={"mealPlanId": meal_plan_id, "items": items})
+
+    async def delete_meal_plan_items(self, meal_plan_id: str, item_ids: list[str]) -> None:
+        await self._send("POST", "mealPlans/deleteMealPlanItems", json={"mealPlanId": meal_plan_id, "ids": item_ids})
+
     # helpers
+
+    def _outside_compat(self, path: str) -> str:
+        """Absolute URL for an endpoint under `<api>/` rather than `<api>/compat/v2/` (e.g. `clip`)."""
+        base = str(self._http.base_url)
+        return base.removesuffix("compat/v2/") + path
+
+    async def _mutate_id(self, path: str, body: dict[str, Any]) -> str:
+        data = await self._send("POST", path, json=body)
+        if not isinstance(data, dict) or not isinstance(data.get("id"), str):
+            raise RecipeSageError(f"RecipeSage returned an unexpected response for {path}.")
+        return str(data["id"])
 
     async def _get_object(self, path: str, **params: str) -> dict[str, Any]:
         data = await self._send("GET", path, params=params)

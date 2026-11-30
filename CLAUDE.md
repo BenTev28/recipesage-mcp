@@ -42,3 +42,7 @@ An unofficial MCP server for [RecipeSage](https://github.com/julianpoy/RecipeSag
 - Error bodies include server stack traces. Only the `message` field is ever surfaced.
 - Shopping list items without a category have `categoryTitle: "::uncategorized"`. Meal plan items need a non-empty title.
 - The self-host API won't start without `AI_PROVIDER` set.
+- `getRecipe` returns exactly the fields in `recipe_edit.KNOWN_RECIPE_KEYS` (v4.1.0); `lastMadeAt` comes back as `YYYY-MM-DD`, which is also what updates must send.
+- On the integration stack, a new recipe kept only the first of two `imageIds` (presumably the per-account image limit). Unit tests cover image order instead.
+- `images/createRecipeImageFromUrl` won't fetch from private addresses. Tests upload images with multipart `POST <api>/images/createRecipeImage` (field `file`).
+- `clip` lives at `<api>/clip`, outside `/compat/v2`.
