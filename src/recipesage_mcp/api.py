@@ -59,9 +59,11 @@ class RecipeSageClient:
         *,
         timeout: float = 30.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        _shared_http: httpx.AsyncClient | None = None,
     ) -> None:
         self._tokens = tokens
-        self._http = httpx.AsyncClient(
+        self._owns_http = _shared_http is None
+        self._http = _shared_http or httpx.AsyncClient(
             base_url=api_base.rstrip("/") + "/compat/v2/",
             timeout=timeout,
             transport=transport,
@@ -69,8 +71,13 @@ class RecipeSageClient:
             follow_redirects=False,
         )
 
+    def bound(self, tokens: TokenProvider) -> RecipeSageClient:
+        """A client for one user that shares this client's connection pool. Closing it is a no-op."""
+        return RecipeSageClient("", tokens, _shared_http=self._http)
+
     async def aclose(self) -> None:
-        await self._http.aclose()
+        if self._owns_http:
+            await self._http.aclose()
 
     async def __aenter__(self) -> RecipeSageClient:
         return self
@@ -146,9 +153,15 @@ class RecipeSageClient:
 
     # users
 
-    async def login(self, email: str, password: str) -> dict[str, Any]:
-        """Exchange email + password for a session. Returns `{token, userId, email}`. Never logs inputs."""
-        secrets.add(password)
+    async def login(self, email: str, password: str, *, remember_secrets: bool = True) -> dict[str, Any]:
+        """Exchange email + password for a session. Returns `{token, userId, email}`. Never logs inputs.
+
+        `remember_secrets` adds the password and token to the process-wide redaction list. That suits the
+        single configured user of stdio mode; the multi-user login page passes False so the list doesn't
+        grow with (and keep) every user's credentials. Pattern redaction still applies.
+        """
+        if remember_secrets:
+            secrets.add(password)
         try:
             data = await self._send("POST", "users/login", json={"email": email, "password": password}, auth=False)
         except RecipeSageError as exc:
@@ -157,7 +170,8 @@ class RecipeSageClient:
             raise
         if not isinstance(data, dict) or not isinstance(data.get("token"), str):
             raise RecipeSageError("RecipeSage login returned an unexpected response.")
-        secrets.add(data["token"])
+        if remember_secrets:
+            secrets.add(data["token"])
         return data
 
     async def logout(self) -> None:

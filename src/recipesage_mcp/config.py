@@ -12,6 +12,9 @@ from typing import Annotated, Literal
 from pydantic import AnyHttpUrl, Field, SecretStr, ValidationError, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+MIN_KEY_LENGTH = 32
+LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "[::1]"})
+
 
 class Transport(StrEnum):
     STDIO = "stdio"
@@ -53,6 +56,8 @@ class Settings(BaseSettings):
     data_dir: str = "./data"
     allowed_emails: Annotated[list[str], NoDecode] = Field(default_factory=list)
     allowed_user_ids: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    allowed_redirect_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    forwarded_allow_ips: str = "127.0.0.1"
 
     # Feature flags
     enable_write_tools: bool = True
@@ -67,15 +72,33 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     http_timeout_seconds: float = Field(default=30.0, gt=0, le=300)
 
-    @field_validator("allowed_emails", "allowed_user_ids", mode="before")
+    @field_validator("allowed_emails", "allowed_user_ids", "allowed_redirect_hosts", mode="before")
     @classmethod
     def _csv(cls, value: object) -> object:
         return _split_csv(value)
 
-    @field_validator("allowed_emails")
+    @field_validator("allowed_emails", "allowed_redirect_hosts")
     @classmethod
-    def _lower_emails(cls, value: list[str]) -> list[str]:
-        return [email.lower() for email in value]
+    def _lowercase(cls, value: list[str]) -> list[str]:
+        return [item.lower() for item in value]
+
+    @field_validator("token_encryption_key")
+    @classmethod
+    def _key_length(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value()) < MIN_KEY_LENGTH:
+            raise ValueError(f"must be at least {MIN_KEY_LENGTH} characters (see docs/configuration.md)")
+        return value
+
+    @field_validator("mcp_public_url")
+    @classmethod
+    def _public_url_shape(cls, value: AnyHttpUrl | None) -> AnyHttpUrl | None:
+        if value is None:
+            return value
+        if value.scheme != "https" and value.host not in LOOPBACK_HOSTS:
+            raise ValueError("must use https (http is allowed only for localhost)")
+        if (value.path or "/") != "/" or value.query or value.fragment:
+            raise ValueError("must be a bare origin such as https://recipes-mcp.example.com, with no path")
+        return value
 
     @field_validator("log_level", mode="before")
     @classmethod
@@ -124,6 +147,13 @@ class Settings(BaseSettings):
     def api_base(self) -> str:
         """API base URL without a trailing slash, e.g. `https://recipes.example.com/api`."""
         return str(self.recipesage_api_url).rstrip("/")
+
+    @property
+    def public_base(self) -> str:
+        """`MCP_PUBLIC_URL` without a trailing slash. Only valid in http mode."""
+        if self.mcp_public_url is None:
+            raise RuntimeError("MCP_PUBLIC_URL is not set")
+        return str(self.mcp_public_url).rstrip("/")
 
     @property
     def web_base(self) -> str | None:
