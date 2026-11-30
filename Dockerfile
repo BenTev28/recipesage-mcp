@@ -11,7 +11,7 @@ COPY README.md LICENSE ./
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --locked --no-dev --no-editable
 
-FROM python:3.13-slim-bookworm
+FROM python:3.15-slim-bookworm
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="recipesage-mcp" \
       org.opencontainers.image.description="Unofficial MCP server for RecipeSage" \
