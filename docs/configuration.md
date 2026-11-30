@@ -16,10 +16,10 @@ The server checks its configuration at startup. When something is missing or inv
 
 | Variable | Default | Description |
 |---|---|---|
-| `MCP_TRANSPORT` | `stdio` | `stdio` runs a single-user server for a local MCP client. `http` is the multi-user Streamable HTTP server with OAuth sign-in (planned; it currently exits with a message). |
+| `MCP_TRANSPORT` | `stdio` | `stdio` runs a single-user server for a local MCP client. `http` runs the multi-user Streamable HTTP server, where each person signs in with their own RecipeSage account (see below). |
 | `MCP_HOST` | `127.0.0.1` | Bind address in http mode. Use `0.0.0.0` inside a container. |
 | `MCP_PORT` | `8000` | Port in http mode. |
-| `MCP_PUBLIC_URL` | | Required in http mode. The HTTPS URL clients use to reach the server, used in OAuth metadata and redirects. |
+| `MCP_PUBLIC_URL` | | Required in http mode. The URL clients use to reach the server through your reverse proxy, e.g. `https://recipes-mcp.example.com`. It must be HTTPS (plain http only for `localhost`) and a bare origin with no path. The MCP endpoint is `<MCP_PUBLIC_URL>/mcp`. |
 
 ## stdio mode credentials
 
@@ -33,16 +33,28 @@ Set **either** email + password **or** a session token.
 
 Accounts that sign in only with Google or Apple have no password, so they can't use email + password.
 
-## http mode (planned)
+## http mode
 
-| Variable | Description |
-|---|---|
-| `TOKEN_ENCRYPTION_KEY` | Required in http mode. Encrypts the RecipeSage session tokens stored for signed-in users. Generate one with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"` and keep it secret. If you change it, everyone has to sign in again. |
-| `DATA_DIR` | Directory for the token database (default `./data`). In Docker, mount a volume here. |
-| `ALLOWED_EMAILS` | Optional comma-separated list of RecipeSage emails allowed to connect (case-insensitive). |
-| `ALLOWED_USER_IDS` | Optional comma-separated list of RecipeSage user ids allowed to connect. |
+Each person connects with their own RecipeSage email and password on the server's sign-in page. The password is sent to RecipeSage and never stored. The server keeps each user's RecipeSage session encrypted, and issues its own short-lived tokens to the client. See [decision 0002](decisions/0002-http-oauth.md) for the details.
 
-When both allow-lists are empty, any account on the configured instance can connect.
+| Variable | Default | Description |
+|---|---|---|
+| `TOKEN_ENCRYPTION_KEY` | | Required in http mode; at least 32 characters. Encrypts the stored RecipeSage sessions. Generate one with `python3 -c "import secrets; print(secrets.token_urlsafe(32))"` and keep it secret. Changing it signs everyone out. |
+| `DATA_DIR` | `./data` | Directory for the token database (`auth.sqlite3`). In Docker, mount a volume here. Deleting it signs everyone out. |
+| `ALLOWED_EMAILS` | | Optional comma-separated list of RecipeSage emails allowed to connect (case-insensitive). |
+| `ALLOWED_USER_IDS` | | Optional comma-separated list of RecipeSage user ids allowed to connect. |
+| `ALLOWED_REDIRECT_HOSTS` | | Optional comma-separated list of hosts that clients may redirect to after sign-in, e.g. `claude.ai,claude.com,localhost`. Empty allows any https redirect (and http only to localhost). Setting it stops someone registering a client that sends sign-ins to their own site. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Addresses of your reverse proxy, comma-separated (CIDR ranges allowed, `*` trusts everyone). The server takes the client IP from `X-Forwarded-For` only from these, which matters for sign-in rate limits. In Docker, set it to the proxy's address or network range. |
+
+When both account allow-lists are empty, any account on the configured RecipeSage instance can connect.
+
+Your reverse proxy must pass the original `Host` header through. The server only accepts requests for the host in `MCP_PUBLIC_URL` (and localhost).
+
+### Connecting a client
+
+Add `<MCP_PUBLIC_URL>/mcp` as a remote MCP server or custom connector. The client discovers the sign-in from the server and registers itself automatically, using Dynamic Client Registration. For claude.ai, the redirect hosts are `claude.ai` and `claude.com`. Claude Code and MCP Inspector redirect to `localhost`.
+
+Removing the connector in the client revokes its tokens, if the client supports revocation, and signs that session out of RecipeSage. Sessions that RecipeSage expires (after about 60 days) make the client ask the user to sign in again.
 
 ## Feature flags
 

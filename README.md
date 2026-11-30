@@ -4,7 +4,10 @@ An **unofficial** [Model Context Protocol](https://modelcontextprotocol.io) serv
 
 > Not affiliated with or endorsed by RecipeSage. "RecipeSage" is used only to say what this connects to.
 
-**Status:** early development (see the [roadmap](docs/ARCHITECTURE.md#roadmap)). Today it runs as a single-user **stdio** server with read-only tools. The multi-user HTTP mode, where each person signs in with their own RecipeSage account through OAuth, is next.
+**Status:** early development (see the [roadmap](docs/ARCHITECTURE.md#roadmap)). The tools are read-only for now. It runs in two ways:
+
+- **http (multi-user):** a remote server for claude.ai custom connectors, the Claude apps and other MCP clients. Each person signs in with their own RecipeSage account on the server's sign-in page; the server never stores passwords.
+- **stdio (single user):** run locally by Claude Code, Claude Desktop or another MCP client, with your credentials in `.env`.
 
 ## Tools
 
@@ -35,6 +38,10 @@ To use it from Claude Code:
 ```bash
 claude mcp add recipesage -- uv run --directory /path/to/recipesage-mcp recipesage-mcp
 ```
+
+## Multi-user server (http)
+
+Set `MCP_TRANSPORT=http`, `MCP_PUBLIC_URL` (the HTTPS address your reverse proxy serves it on) and `TOKEN_ENCRYPTION_KEY`, then run `uv run recipesage-mcp`. Add `<MCP_PUBLIC_URL>/mcp` as a custom connector or remote MCP server; the client walks each person through signing in. See [configuration](docs/configuration.md#http-mode). A Docker image and deployment guide are planned.
 
 All settings are environment variables, documented in [docs/configuration.md](docs/configuration.md). Accounts that sign in to RecipeSage only with Google or Apple have no password and can't use this yet.
 

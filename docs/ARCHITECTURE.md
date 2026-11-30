@@ -1,6 +1,6 @@
 # Architecture
 
-recipesage-mcp sits between MCP clients and a RecipeSage instance. It talks to RecipeSage only through the public REST API (`<api>/compat/v2/<router>/<procedure>`); it never touches RecipeSage's database. Design decisions are recorded in [decisions/](decisions/); [0001](decisions/0001-stack-and-auth-design.md) covers the stack and authentication.
+recipesage-mcp sits between MCP clients and a RecipeSage instance. It talks to RecipeSage only through the public REST API (`<api>/compat/v2/<router>/<procedure>`); it never touches RecipeSage's database. Design decisions are recorded in [decisions/](decisions/): [0001](decisions/0001-stack-and-auth-design.md) covers the stack and authentication, and [0002](decisions/0002-http-oauth.md) the HTTP mode and its OAuth sign-in.
 
 ```
 MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, Bearer <session>──▶ RecipeSage API
@@ -11,12 +11,16 @@ MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, B
 
 | Module | Role |
 |---|---|
-| `__main__.py` | Entry point. Loads config, installs log redaction, picks the transport. |
+| `__main__.py` | Entry point. Loads config, installs log redaction, picks the transport (stdio, or uvicorn for http). |
+| `http_app.py` | Builds the http-mode ASGI app: MCP at `/mcp`, OAuth endpoints, sign-in page. |
 | `config.py` | `Settings` (pydantic-settings). Validates per-transport requirements; errors name variables, never values. |
 | `api.py` | `RecipeSageClient`: async httpx wrapper. Maps upstream failures to `RecipeSageError` / `RecipeSageAuthError` / `RecipeSageUnavailable`, and retries once after a 401 when its `TokenProvider` can refresh. |
 | `stdio_auth.py` | Token providers for single-user mode: a fixed token, or email + password with lazy (re)login. |
 | `redact.py` | Secret registry and pattern-based redaction, applied as a filter on every log handler. |
-| `server.py` | Builds the `MCPServer`; a lifespan creates the client and exposes `AppContext` to tools. |
+| `server.py` | Builds the `MCPServer`; a lifespan creates the client and exposes `AppContext` to tools. `AppContext.scope(ctx)` gives each tool call its user: the single configured user in stdio mode, or the signed-in user behind the request's token in http mode. |
+| `oauth/provider.py` | http mode: the SDK's `OAuthAuthorizationServerProvider` (registration, codes, tokens, refresh, revocation), the `/login` page handlers, and per-call user resolution. |
+| `oauth/store.py` | SQLite store for clients, pending sign-ins, codes, grants and tokens (hashes and ciphertext only). |
+| `oauth/crypto.py`, `oauth/ratelimit.py`, `oauth/pages.py` | Token generation, hashing and encryption; sign-in failure limits; the server-rendered sign-in page. |
 | `models.py` | Pydantic output models. Tools return structured content, and the SDK also sends it as JSON text. |
 | `tools/` | One module per area (`recipes`, `labels`, `shopping`, `meal_plans`, `users`); `register_tools()` registers only the groups the feature flags allow. |
 
@@ -33,6 +37,7 @@ MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, B
 ## Tests
 
 - `tests/` (unit): RecipeSage is mocked with `respx`, and tools are called through the SDK's in-process MCP client.
+- `tests/test_http_oauth.py` drives the whole http-mode flow in-process (registration, sign-in page, tokens, tool calls, refresh, revocation, expiry), including the SDK's own OAuth client as an interop check. `tests/oauth_flow.py` is the shared flow driver.
 - `tests/integration/` runs the real server against a disposable RecipeSage stack (`tests/integration/compose.yaml`, derived from the official self-host compose file) with freshly registered accounts. `./scripts_integration.sh` runs it locally and CI runs it on every PR. It never contacts a real instance.
 
 ## RecipeSage API notes
@@ -47,6 +52,6 @@ MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, B
 
 1. ✅ **Scaffold:** repo, CI, config, stdio server with `whoami` and `search_recipes`, unit tests.
 2. ✅ **Read tools** (`get_recipe`, labels, shopping lists, meal plans, ingredient search) and integration tests against a disposable RecipeSage stack in CI.
-3. **HTTP transport + OAuth** (login page, encrypted token store, connector-compatible metadata).
+3. ✅ **HTTP transport + OAuth** (login page, encrypted token store, connector-compatible metadata).
 4. **Write tools** with the update-merge helper and feature flags.
 5. **Packaging:** Dockerfile, compose example, GHCR release, deployment guide.

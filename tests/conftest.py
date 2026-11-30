@@ -22,6 +22,8 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch, tmp_path: os.PathLike[str]) -> I
             "DATA_DIR",
             "ALLOWED_EMAILS",
             "ALLOWED_USER_IDS",
+            "ALLOWED_REDIRECT_HOSTS",
+            "FORWARDED_ALLOW_IPS",
             "ENABLE_WRITE_TOOLS",
             "ENABLE_DELETE_TOOLS",
             "LOG_LEVEL",

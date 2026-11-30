@@ -65,3 +65,40 @@ def test_errors_never_contain_secret_values() -> None:
 
 def test_secret_repr_is_masked(settings) -> None:
     assert "test-session-token" not in repr(settings)
+
+
+def _http(**overrides: object):
+    values: dict[str, object] = {
+        "recipesage_api_url": API,
+        "mcp_transport": "http",
+        "mcp_public_url": "https://recipes-mcp.example.com",
+        "token_encryption_key": "k" * 43,
+    }
+    values.update(overrides)
+    return load_settings(**values)
+
+
+def test_http_settings() -> None:
+    s = _http(allowed_redirect_hosts="Claude.ai, localhost", forwarded_allow_ips="172.18.0.0/16")
+    assert s.public_base == "https://recipes-mcp.example.com"
+    assert s.allowed_redirect_hosts == ["claude.ai", "localhost"]
+    assert s.forwarded_allow_ips == "172.18.0.0/16"
+
+
+def test_http_key_must_be_long() -> None:
+    with pytest.raises(ConfigError, match="TOKEN_ENCRYPTION_KEY") as err:
+        _http(token_encryption_key="short-key-value")
+    assert "short-key-value" not in str(err.value)
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://recipes-mcp.example.com", "https://example.com/mcp", "https://example.com/?x=1"],
+)
+def test_http_public_url_must_be_https_origin(url: str) -> None:
+    with pytest.raises(ConfigError, match="MCP_PUBLIC_URL"):
+        _http(mcp_public_url=url)
+
+
+def test_http_public_url_allows_localhost() -> None:
+    assert _http(mcp_public_url="http://localhost:8000").public_base == "http://localhost:8000"

@@ -14,7 +14,7 @@ from ..api import RecipeSageAuthError, RecipeSageError, RecipeSageNotFound
 if TYPE_CHECKING:
     from mcp.server.mcpserver import Context
 
-    from ..server import AppContext
+    from ..server import AppContext, UserScope
 
 UUID_PATTERN = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 
@@ -24,9 +24,10 @@ MAX_PAGE = 50
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
 
 
-def app(ctx: Context[Any, Any]) -> AppContext:
+def app(ctx: Context[Any, Any]) -> UserScope:
+    """The current user's scope: settings, a RecipeSage client acting as them, and their user id."""
     context: AppContext = ctx.request_context.lifespan_context
-    return context
+    return context.scope(ctx)
 
 
 @asynccontextmanager

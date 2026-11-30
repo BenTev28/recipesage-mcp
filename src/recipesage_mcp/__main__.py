@@ -34,6 +34,29 @@ def stdio_client(settings: Settings) -> RecipeSageClient:
     return client
 
 
+def run_http(settings: Settings) -> None:
+    import uvicorn
+
+    from .http_app import build_http_app
+
+    log.info("Starting recipesage-mcp (http) on %s:%s for %s", settings.mcp_host, settings.mcp_port, settings.api_base)
+    uvicorn.run(
+        build_http_app(settings),
+        host=settings.mcp_host,
+        port=settings.mcp_port,
+        # Behind a reverse proxy: trust X-Forwarded-For/-Proto only from the configured proxy addresses,
+        # so rate limits see the real client IP.
+        proxy_headers=True,
+        forwarded_allow_ips=settings.forwarded_allow_ips,
+        # Use the root logger (and so its redaction filter) instead of uvicorn's own handlers.
+        log_config=None,
+        log_level=settings.log_level.lower(),
+        # Access logs carry URLs (sign-in links include a one-time id); only at DEBUG.
+        access_log=settings.log_level == "DEBUG",
+        server_header=False,
+    )
+
+
 def main() -> None:
     try:
         settings = load_settings()
@@ -47,11 +70,8 @@ def main() -> None:
             secrets.add(secret.get_secret_value())
 
     if settings.mcp_transport is Transport.HTTP:
-        print(
-            "recipesage-mcp: MCP_TRANSPORT=http (multi-user OAuth) is not implemented yet; use stdio for now.",
-            file=sys.stderr,
-        )
-        sys.exit(2)
+        run_http(settings)
+        return
 
     log.info("Starting recipesage-mcp (stdio) for %s", settings.api_base)
     build_server(settings, stdio_client).run("stdio")

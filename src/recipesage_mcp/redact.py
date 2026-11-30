@@ -20,11 +20,14 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]+"), r"\1 " + REDACTED),
     (
         re.compile(
-            r"""(?i)(["']?(?:password|token|access_token|refresh_token|code|secret)["']?\s*[:=]\s*)(["']?)[^"'&\s,}]+"""
+            r"""(?i)(["']?(?:password|token|access_token|refresh_token|code|code_verifier|secret|txn)["']?\s*[:=]\s*)"""
+            r"""(["']?)[^"'&\s,}]+"""
         ),
         r"\1\2" + REDACTED,
     ),
     (re.compile(r"(?i)(https?://)[^/\s:@]+:[^/\s@]+@"), r"\1" + REDACTED + "@"),
+    # Tokens this server issues in http mode (see oauth/crypto.py).
+    (re.compile(r"\brsm_(?:at|rt|ac)_[A-Za-z0-9_-]+"), REDACTED),
 ]
 
 

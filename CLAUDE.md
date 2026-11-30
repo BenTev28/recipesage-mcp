@@ -30,7 +30,10 @@ An unofficial MCP server for [RecipeSage](https://github.com/julianpoy/RecipeSag
 
 - `FastMCP` is now `mcp.server.mcpserver.MCPServer`. `ToolError` (from `mcp.server.mcpserver.exceptions`) is the deliberate, model-visible failure.
 - `mcp_types` models use snake_case fields (`read_only_hint`, `is_error`, `structured_content`).
-- Tool signatures are evaluated at runtime, so their annotations must be importable names (not `TYPE_CHECKING`-only ones). Tools take `ctx: Context[Any, Any]` and get state through `tools._common.app(ctx)`.
+- Tool signatures are evaluated at runtime, so their annotations must be importable names (not `TYPE_CHECKING`-only ones). Tools take `ctx: Context[Any, Any]` and get state through `tools._common.app(ctx)`, which returns the current user's scope in both transports. Never cache per-user data on `AppContext` itself.
+- In Streamable HTTP the server lifespan is entered once (by the session manager), not per session. The bearer token of a tool call is on `ctx.request_context.request.scope["user"]` (`oauth.provider.access_token_from`).
+- Build `AuthSettings` from strings (`model_validate`): passing `AnyHttpUrl` objects adds a trailing slash to a bare-origin issuer, which breaks exact issuer matching.
+- The SDK's HTTP client uses `httpx2`, not `httpx`: respx mocks only RecipeSage calls, and tests reach the ASGI app through `httpx2.ASGITransport` (see `tests/oauth_flow.py`). Run the app's lifespan inside the test (`app.router.lifespan_context`), not in a fixture, since anyio task groups must exit in the task that entered them.
 
 ## RecipeSage behaviour learned from the integration stack
 
