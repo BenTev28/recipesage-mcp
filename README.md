@@ -4,7 +4,7 @@ An **unofficial** [Model Context Protocol](https://modelcontextprotocol.io) serv
 
 > Not affiliated with or endorsed by RecipeSage. "RecipeSage" is used only to say what this connects to.
 
-**Status:** early development (see the [roadmap](docs/ARCHITECTURE.md#roadmap)). It runs in two ways:
+**Status:** beta (see the [roadmap](docs/ARCHITECTURE.md#roadmap)). It runs in two ways:
 
 - **http (multi-user):** a remote server for claude.ai custom connectors, the Claude apps and other MCP clients. Each person signs in with their own RecipeSage account on the server's sign-in page; the server never stores passwords.
 - **stdio (single user):** run locally by Claude Code, Claude Desktop or another MCP client, with your credentials in `.env`.

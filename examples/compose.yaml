@@ -3,7 +3,7 @@
 services:
   recipesage-mcp:
     # Pin a release; see https://github.com/<owner>/recipesage-mcp/releases
-    image: ghcr.io/<owner>/recipesage-mcp:0.1.0
+    image: ghcr.io/<owner>/recipesage-mcp:0.1.0-beta.1
     restart: unless-stopped
     env_file: .env
     volumes:

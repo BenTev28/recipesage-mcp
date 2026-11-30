@@ -38,7 +38,7 @@ To try the server, copy `.env.example` to `.env`, point it at a RecipeSage insta
 
 ## Releases
 
-A maintainer bumps `version` in `pyproject.toml` (and refreshes `uv.lock`) in a PR, then tags the merge commit `vX.Y.Z`. The release workflow builds and pushes the image to GHCR and creates the GitHub release. See [decision 0004](docs/decisions/0004-packaging-and-releases.md).
+A maintainer bumps `version` in `pyproject.toml` (and refreshes `uv.lock`) in a PR, then tags the merge commit `vX.Y.Z`. For a pre-release, `pyproject.toml` says e.g. `0.1.0b1` and the tag is `v0.1.0-beta.1`. The release workflow builds and pushes the image to GHCR and creates the GitHub release. See [decision 0004](docs/decisions/0004-packaging-and-releases.md).
 
 ## Labels
 

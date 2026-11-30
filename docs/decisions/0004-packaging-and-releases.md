@@ -21,18 +21,18 @@ Decision 0001 put the multi-user server in Docker behind the operator's own HTTP
 
 **Examples, not a deployment.** `examples/` has a compose file, an env file template and Caddy and nginx site blocks, all with `example.com` names and a `<owner>` placeholder. `deploy/` stays git-ignored for an operator's real files.
 
-**Releases** (`.github/workflows/release.yml`). Pushing a tag `vX.Y.Z`:
+**Releases** (`.github/workflows/release.yml`). Pushing a tag `vX.Y.Z` (or `vX.Y.Z-alpha.N`, `-beta.N`, `-rc.N` for a pre-release):
 
-1. checks that the tag matches the version in `pyproject.toml`;
+1. checks that the tag matches the version in `pyproject.toml`, which uses the PEP 440 spelling (`v0.1.0-beta.1` ↔ `0.1.0b1`);
 2. runs the unit tests;
-3. builds `linux/amd64` and `linux/arm64` and pushes `ghcr.io/<owner>/<repo>` tagged `X.Y.Z`, `X.Y` and, for final releases, `latest`, with provenance and an SBOM;
-4. creates a GitHub release with generated notes (`.github/release.yml` sorts them by PR label).
+3. builds `linux/amd64` and `linux/arm64` and pushes `ghcr.io/<owner>/<repo>` tagged with the exact version and, for final releases only, `X.Y` and `latest`, with provenance and an SBOM;
+4. creates a GitHub release with generated notes, marked as a pre-release for pre-release tags (`.github/release.yml` sorts them by PR label).
 
 The owner comes from `github.repository` at run time, so renaming the account needs no change. Tags are created by a maintainer from `main` after a release PR bumps the version.
 
 **CI** builds the image on every pull request and runs `scripts_docker_smoke.sh`. It checks that the image starts read-only with no capabilities, becomes healthy, runs as non-root, serves OAuth metadata for `MCP_PUBLIC_URL`, and exits with status 2 on bad configuration. It is not a required check yet. Dependabot also updates the base images.
 
-**Versioning.** Semantic versioning. While it's `0.x`, a minor release may change settings or tool behaviour, which the release notes will call out.
+**Versioning.** Semantic versioning. The first public image is a beta, `0.1.0-beta.1`, until the server has run in a real deployment. While it's `0.x`, a minor release may change settings or tool behaviour, which the release notes will call out.
 
 ## Consequences
 

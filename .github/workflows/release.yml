@@ -1,6 +1,6 @@
 name: Release
 
-# Pushing a tag vX.Y.Z (matching the version in pyproject.toml) builds the multi-arch image,
+# Pushing a tag vX.Y.Z, or vX.Y.Z-alpha.N / -beta.N / -rc.N for a pre-release, builds the multi-arch image,
 # pushes it to ghcr.io/<owner>/<repo> and creates a GitHub release with generated notes.
 on:
   push:
@@ -23,9 +23,11 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Tag matches the project version
+        # pyproject.toml uses PEP 440 (0.1.0b1); tags and image tags use SemVer (v0.1.0-beta.1).
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml | head -1)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+          expected=$(echo "${GITHUB_REF_NAME#v}" | sed -E 's/-alpha\.([0-9]+)$/a\1/; s/-beta\.([0-9]+)$/b\1/; s/-rc\.([0-9]+)$/rc\1/')
+          if [ "$version" != "$expected" ]; then
             echo "::error::Tag $GITHUB_REF_NAME doesn't match pyproject.toml version $version"
             exit 1
           fi
@@ -51,7 +53,7 @@ jobs:
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-          # `latest` only for final releases (metadata-action skips it for pre-release tags like v1.0.0-rc.1).
+          # Pre-releases (v1.0.0-rc.1) get only their exact tag: metadata-action skips X.Y and `latest` for them.
           flavor: latest=auto
 
       - uses: docker/build-push-action@v7.4.0

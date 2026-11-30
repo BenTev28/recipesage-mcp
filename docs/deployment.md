@@ -15,7 +15,7 @@ Claude ──HTTPS──▶ reverse proxy ──http──▶ recipesage-mcp con
 
 ## The image
 
-Releases are published to `ghcr.io/<owner>/recipesage-mcp` for `linux/amd64` and `linux/arm64`, tagged with the exact version (`0.1.0`) and the minor version (`0.1`); final releases are also `latest`. Pin an exact version and upgrade deliberately.
+Releases are published to `ghcr.io/<owner>/recipesage-mcp` for `linux/amd64` and `linux/arm64`, tagged with the exact version (e.g. `0.1.0-beta.1`). Final releases are also tagged with the minor version (`0.1`) and `latest`; pre-releases (`-alpha`, `-beta`, `-rc`) only with their exact version. Pin an exact version and upgrade deliberately. The current releases are betas: expect rough edges, and read the release notes before upgrading.
 
 The image:
 
