@@ -55,13 +55,14 @@ claude mcp add recipesage -- uv run --directory /path/to/recipesage-mcp recipesa
 
 ## Multi-user server (http)
 
-Set `MCP_TRANSPORT=http`, `MCP_PUBLIC_URL` (the HTTPS address your reverse proxy serves it on) and `TOKEN_ENCRYPTION_KEY`, then run `uv run recipesage-mcp`. Add `<MCP_PUBLIC_URL>/mcp` as a custom connector or remote MCP server; the client walks each person through signing in. See [configuration](docs/configuration.md#http-mode). A Docker image and deployment guide are planned.
+Run the Docker image `ghcr.io/<owner>/recipesage-mcp` behind your HTTPS reverse proxy, then add `<MCP_PUBLIC_URL>/mcp` as a custom connector or remote MCP server; the client walks each person through signing in. The [deployment guide](docs/deployment.md) covers the compose file, Caddy and nginx examples and connecting claude.ai. Without Docker: set `MCP_TRANSPORT=http`, `MCP_PUBLIC_URL` and `TOKEN_ENCRYPTION_KEY` and run `uv run recipesage-mcp`.
 
 All settings are environment variables, documented in [docs/configuration.md](docs/configuration.md). Accounts that sign in to RecipeSage only with Google or Apple have no password and can't use this yet.
 
 ## Documentation
 
 - [Configuration](docs/configuration.md)
+- [Deployment](docs/deployment.md)
 - [Architecture and roadmap](docs/ARCHITECTURE.md)
 - [Design decisions](docs/decisions/)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)

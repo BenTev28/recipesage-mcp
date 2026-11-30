@@ -1,6 +1,6 @@
 [project]
 name = "recipesage-mcp"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Unofficial MCP server for RecipeSage: search, read and manage your recipes from Claude and other MCP clients."
 readme = "README.md"
 license = "MIT"

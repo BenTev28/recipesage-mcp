@@ -24,6 +24,7 @@ An unofficial MCP server for [RecipeSage](https://github.com/julianpoy/RecipeSag
 - `./scripts_test.sh [pytest args]`: ruff, ruff format check, mypy (strict) and pytest in a uv container. The host needs only Docker.
 - `./scripts_fmt.sh`: ruff --fix and ruff format.
 - `./scripts_integration.sh`: integration tests against a disposable RecipeSage stack (`KEEP_STACK=1` keeps it up). Never point integration tests at a real instance.
+- `docker build -t recipesage-mcp:dev . && ./scripts_docker_smoke.sh recipesage-mcp:dev`: build the image and smoke-test it.
 - After changing dependencies in `pyproject.toml`, refresh the lock file: `docker run --rm -v "$PWD:/src" -w /src ghcr.io/astral-sh/uv:python3.13-bookworm-slim uv lock`.
 
 ## SDK notes (mcp 2.x)

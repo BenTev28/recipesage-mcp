@@ -1,6 +1,6 @@
 # Architecture
 
-recipesage-mcp sits between MCP clients and a RecipeSage instance. It talks to RecipeSage only through the public REST API (`<api>/compat/v2/<router>/<procedure>`); it never touches RecipeSage's database. Design decisions are recorded in [decisions/](decisions/): [0001](decisions/0001-stack-and-auth-design.md) covers the stack and authentication, [0002](decisions/0002-http-oauth.md) the HTTP mode and its OAuth sign-in, and [0003](decisions/0003-write-tools.md) the write tools.
+recipesage-mcp sits between MCP clients and a RecipeSage instance. It talks to RecipeSage only through the public REST API (`<api>/compat/v2/<router>/<procedure>`); it never touches RecipeSage's database. Design decisions are recorded in [decisions/](decisions/): [0001](decisions/0001-stack-and-auth-design.md) covers the stack and authentication, [0002](decisions/0002-http-oauth.md) the HTTP mode and its OAuth sign-in, [0003](decisions/0003-write-tools.md) the write tools, and [0004](decisions/0004-packaging-and-releases.md) the Docker image and releases.
 
 ```
 MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, Bearer <session>──▶ RecipeSage API
@@ -42,6 +42,7 @@ MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, B
 - `tests/test_http_oauth.py` drives the whole http-mode flow in-process (registration, sign-in page, tokens, tool calls, refresh, revocation, expiry), including the SDK's own OAuth client as an interop check. `tests/oauth_flow.py` is the shared flow driver.
 - `tests/test_recipe_edit.py` round-trips a fully populated recipe through the merge helper and asserts nothing is lost; `tests/test_write_tools.py` checks every write tool's request body, the ownership and `confirm` checks, and which tools each flag combination registers.
 - `tests/integration/` runs the real server against a disposable RecipeSage stack (`tests/integration/compose.yaml`, derived from the official self-host compose file) with freshly registered accounts. `./scripts_integration.sh` runs it locally and CI runs it on every PR. `test_write_live.py` updates recipes that have an image, labels, a linked recipe, nutrition and a last-made date, then compares every field. It never contacts a real instance.
+- `scripts_docker_smoke.sh` checks a built image (hardened start, health, non-root, OAuth metadata, config errors); CI runs it on every PR.
 
 ## RecipeSage API notes
 
@@ -57,4 +58,4 @@ MCP client ──stdio or Streamable HTTP──▶ recipesage-mcp ──HTTPS, B
 2. ✅ **Read tools** (`get_recipe`, labels, shopping lists, meal plans, ingredient search) and integration tests against a disposable RecipeSage stack in CI.
 3. ✅ **HTTP transport + OAuth** (login page, encrypted token store, connector-compatible metadata).
 4. ✅ **Write tools** with the update-merge helper and feature flags.
-5. **Packaging:** Dockerfile, compose example, GHCR release, deployment guide.
+5. ✅ **Packaging:** Dockerfile, compose and reverse-proxy examples, GHCR release workflow, [deployment guide](deployment.md).

@@ -20,6 +20,7 @@ You need Docker. The test script runs everything in a container with Python 3.13
 ./scripts_test.sh tests/test_api.py -k login   # a subset of tests
 ./scripts_fmt.sh                          # auto-fix lint findings and format
 ./scripts_integration.sh                  # integration tests against a disposable RecipeSage stack
+docker build -t recipesage-mcp:dev . && ./scripts_docker_smoke.sh recipesage-mcp:dev   # image smoke test
 ```
 
 The integration script starts RecipeSage in Docker (compose project `recipesage-mcp-it`, port 7299 on localhost), registers throwaway accounts, runs `tests/integration/` and removes the stack. Set `KEEP_STACK=1` to keep it running between runs.
@@ -34,6 +35,10 @@ To try the server, copy `.env.example` to `.env`, point it at a RecipeSage insta
 - Writes must preserve everything they don't change. Recipe updates go through the merge helper.
 - Never log or return passwords, tokens, OAuth codes or credential-bearing URLs. Add a test when you touch anything that handles them.
 - Every new setting goes in `.env.example` and `docs/configuration.md`.
+
+## Releases
+
+A maintainer bumps `version` in `pyproject.toml` (and refreshes `uv.lock`) in a PR, then tags the merge commit `vX.Y.Z`. The release workflow builds and pushes the image to GHCR and creates the GitHub release. See [decision 0004](docs/decisions/0004-packaging-and-releases.md).
 
 ## Labels
 

@@ -53,3 +53,18 @@ jobs:
       - run: uv sync --locked
       - name: Integration tests against a disposable RecipeSage stack
         run: ./scripts_integration.sh
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          load: true
+          tags: recipesage-mcp:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test (health check, OAuth metadata, non-root, bad config)
+        run: ./scripts_docker_smoke.sh recipesage-mcp:ci

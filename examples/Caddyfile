@@ -1,0 +1,5 @@
+# Caddy site block. Caddy gets the TLS certificate, passes the Host header through and sets
+# X-Forwarded-For by default, and streams responses without buffering.
+recipes-mcp.example.com {
+	reverse_proxy recipesage-mcp:8000
+}
