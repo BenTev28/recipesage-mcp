@@ -1,0 +1,30 @@
+# Example Docker Compose file for the multi-user http server. See docs/deployment.md.
+# Copy it to a deployment directory with examples/docker.env.example as .env, replace <owner>, and edit .env.
+services:
+  recipesage-mcp:
+    # Pin a release; see https://github.com/<owner>/recipesage-mcp/releases
+    image: ghcr.io/<owner>/recipesage-mcp:0.1.0-beta.1
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - data:/data            # token database; losing it only signs everyone out
+    networks:
+      - proxy                 # the network your reverse proxy is on
+    # Publish a port only if your reverse proxy runs on the host rather than in Docker:
+    # ports:
+    #   - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:
+
+networks:
+  proxy:
+    external: true
+    name: proxy               # change to your reverse proxy's network

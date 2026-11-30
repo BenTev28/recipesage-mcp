@@ -2,6 +2,8 @@
 
 recipesage-mcp is configured only through environment variables. It also reads a `.env` file in the working directory if one exists; start from [`.env.example`](../.env.example). Variable names are case-insensitive.
 
+The Docker image sets `MCP_TRANSPORT=http`, `MCP_HOST=0.0.0.0`, `MCP_PORT=8000` and `DATA_DIR=/data` for you; see [deployment](deployment.md).
+
 The server checks its configuration at startup. When something is missing or invalid, it exits with a message that names the variable and never shows its value.
 
 ## RecipeSage instance
