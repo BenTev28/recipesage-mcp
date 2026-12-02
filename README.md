@@ -67,6 +67,10 @@ All settings are environment variables, documented in [docs/configuration.md](do
 - [Design decisions](docs/decisions/)
 - [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md)
 
+## Support
+
+If this project is useful to you, you can [support my work on Ko-fi](https://ko-fi.com/han_duo). Donations are entirely voluntary, and everything here stays free.
+
 ## License
 
 [MIT](LICENSE)
